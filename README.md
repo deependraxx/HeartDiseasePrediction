@@ -1,108 +1,86 @@
+# Heart Disease Prediction
 
----
+Interactive **Heart Disease Risk Prediction Dashboard** and leak-free **scikit-learn Logistic Regression** pipeline trained on `heart.csv` (`302` deduplicated clinical records, `13` features).
 
-# Heart Disease Prediction Model
+> **Educational Demo Notice:** This project is for machine learning education and portfolio demonstration only. It is **not** a medical device or diagnostic tool.
 
-## Overview
+## What Was Improved
 
-This project involves creating a predictive model to determine the presence of heart disease in patients based on various medical features. The model is developed using Logistic Regression and trained on a dataset containing information about patients' health indicators.
+- **Interactive web dashboard** (`index.html`, `styles.css`, `app.js`) — Zero-backend client-side ML running **standardized L2 Logistic Regression** directly in the browser with light/dark mode.
+  - Real-time **Patient Risk Calculator** with plain-English clinical inputs and **per-patient feature contribution bars** (log-odds impact).
+  - Live **Decision Threshold slider (`0.15–0.85`)** that updates the risk classification, **ROC Curve operating point**, **Confusion Matrix**, Accuracy, Precision, Recall (Sensitivity), and F1 simultaneously.
+  - **Global Standardized Feature Weights** chart showing how each feature influences the model's log-odds.
+  - Searchable **Cohort Explorer** table backed by the real dataset.
+- **Data hygiene & leak-free ML**
+  - Handles the UTF-8 BOM in `heart.csv` (`encoding="utf-8-sig"`).
+  - Deduplicates the exact duplicate row (`303` → `302` unique patients) before stratified train/test splitting.
+  - Wraps `StandardScaler` + `LogisticRegression` inside a scikit-learn `Pipeline` so feature scaling is fit strictly on training data.
+  - Evaluates with **5-fold Stratified Cross-Validation**, **ROC-AUC**, **Precision**, **Recall (Sensitivity)**, **F1**, **Confusion Matrix**, and **predicted probabilities** instead of plain accuracy alone.
+- **Standalone Python script** (`HeartDiseasePrediction/heart_disease_prediction.py`) and a cleaned, warning-free Jupyter notebook (`HeartDiseasePrediction/Heart Disease Prediction.ipynb`).
 
-## Table of Contents
+## Open the Dashboard
 
-1. [Project Description](#project-description)
-2. [Dependencies](#dependencies)
-3. [Data Collection and Processing](#data-collection-and-processing)
-4. [Model Training](#model-training)
-5. [Evaluation](#evaluation)
-6. [Usage](#usage)
-7. [License](#license)
-
-## Project Description
-
-The goal of this project is to predict the likelihood of heart disease in patients using a logistic regression model. The dataset used contains features such as age, sex, blood pressure, cholesterol levels, and more, which are used to classify patients as either having heart disease or being healthy.
-
-## Dependencies
-
-To run this project, you will need to have the following Python libraries installed:
-
-- `numpy`
-- `pandas`
-- `scikit-learn`
-- `matplotlib`
-- `seaborn`
-
-You can install the necessary libraries using pip:
+Open `index.html` directly in any browser (offline fallback bundled in `data/heart_data.js`), or serve locally:
 
 ```bash
-pip install numpy pandas scikit-learn matplotlib seaborn
+git clone https://github.com/deependraxx/HeartDiseasePrediction.git
+cd HeartDiseasePrediction
+python3 -m http.server 8000
+# Visit http://localhost:8000
 ```
 
-## Data Collection and Processing
+Deploy directly to **GitHub Pages** (`Settings → Pages → Deploy from branch: main / root`) for a live shareable demo.
 
-The dataset used for this project is stored in `heart.csv`. It includes the following columns:
+## Run the Python Pipeline
 
-- `age`: Age of the patient
-- `sex`: Gender of the patient (1 = male, 0 = female)
-- `cp`: Chest pain type
-- `trestbps`: Resting blood pressure (in mm Hg)
-- `chol`: Serum cholesterol level (in mg/dl)
-- `fbs`: Fasting blood sugar (1 = true, 0 = false)
-- `restecg`: Resting electrocardiographic results
-- `thalach`: Maximum heart rate achieved
-- `exang`: Exercise induced angina (1 = yes, 0 = no)
-- `oldpeak`: Depression induced by exercise relative to rest
-- `slope`: Slope of the peak exercise ST segment
-- `ca`: Number of major vessels colored by fluoroscopy
-- `thal`: Thalassemia (3 = normal, 6 = fixed defect, 7 = reversible defect)
-- `target`: Heart disease (1 = disease, 0 = no disease)
-
-The data is processed by handling missing values, and splitting into features (`X`) and target (`Y`).
-
-## Model Training
-
-The model is trained using Logistic Regression with the following code:
-
-```python
-from sklearn.linear_model import LogisticRegression
-
-model = LogisticRegression(max_iter=1000)
-model.fit(X_train, Y_train)
+```bash
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python HeartDiseasePrediction/heart_disease_prediction.py --threshold 0.50
 ```
 
-## Evaluation
+Or open the notebook:
 
-The model is evaluated using accuracy score, confusion matrix, and classification report. These metrics help in understanding the performance of the model and its effectiveness in predicting heart disease.
-
-```python
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
-
-Y_pred = model.predict(X_test)
-accuracy = accuracy_score(Y_test, Y_pred)
-conf_matrix = confusion_matrix(Y_test, Y_pred)
-class_report = classification_report(Y_test, Y_pred)
+```bash
+jupyter notebook "HeartDiseasePrediction/Heart Disease Prediction.ipynb"
 ```
 
-## Usage
+## Dataset Columns (`heart.csv`)
 
-1. Clone the repository:
-    ```bash
-    git clone https://github.com/yourusername/heart-disease-prediction.git
-    ```
+| Column | Description | Range / Values in Dataset |
+|---|---|---|
+| `age` | Age in years | `29–77` |
+| `sex` | Sex (`1` = male, `0` = female) | `0, 1` |
+| `cp` | Chest pain type | `0, 1, 2, 3` |
+| `trestbps` | Resting blood pressure (mm Hg) | `94–200` |
+| `chol` | Serum cholesterol (mg/dl) | `126–564` |
+| `fbs` | Fasting blood sugar > 120 mg/dl | `0, 1` |
+| `restecg` | Resting ECG results | `0, 1, 2` |
+| `thalach` | Maximum heart rate achieved | `71–202` |
+| `exang` | Exercise-induced angina | `0, 1` |
+| `oldpeak` | ST depression induced by exercise | `0.0–6.2` |
+| `slope` | Slope of peak exercise ST segment | `0, 1, 2` |
+| `ca` | Major vessels colored by fluoroscopy | `0–4` |
+| `thal` | Thalassemia indicator | `0–3` |
+| `target` | Dataset label (`1` = positive, `0` = negative) | `0, 1` |
 
-2. Navigate to the project directory:
-    ```bash
-    cd heart-disease-prediction
-    ```
+## Project Structure
 
-3. Run the script:
-    ```bash
-    python heart_disease_prediction.py
-    ```
-
-Ensure that the `heart.csv` file is in the same directory as the script.
+```text
+HeartDiseasePrediction/
+├── index.html                                    # Interactive dashboard UI
+├── styles.css                                    # Minimalist light/dark styles
+├── app.js                                        # Standardized Logistic Regression + SVG charts
+├── data/heart_data.js                            # Deduplicated dataset fallback
+├── HeartDiseasePrediction/
+│   ├── heart.csv                                 # Source dataset (303 rows)
+│   ├── heart_disease_prediction.py               # Leak-free scikit-learn CLI script
+│   └── Heart Disease Prediction.ipynb            # Rebuilt, warning-free notebook
+├── requirements.txt
+└── README.md
+```
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
----
+MIT — see [LICENSE](LICENSE).

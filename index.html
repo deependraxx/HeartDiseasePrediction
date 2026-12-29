@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heart Disease Prediction — Risk Dashboard</title>
+    <meta
+      name="description"
+      content="Interactive client-side Logistic Regression risk estimator with live ROC curve, confusion matrix threshold tuning, per-patient feature contributions, and cohort explorer."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("hd-theme");
+          var theme =
+            saved === "dark" || saved === "light"
+              ? saved
+              : window.matchMedia &&
+                window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">HD</div>
+          <div>
+            <h1 class="brand-title">Heart Disease Prediction</h1>
+            <p class="brand-sub" id="dataset-badge">Training model in browser…</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="preset-low" type="button" class="btn btn-secondary">
+            Sample: Lower Risk
+          </button>
+          <button id="preset-high" type="button" class="btn btn-secondary">
+            Sample: Higher Risk
+          </button>
+          <button
+            id="theme-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="Toggle light and dark theme"
+            title="Toggle theme"
+          >
+            <span id="theme-icon">☾</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <div class="disclaimer-bar" role="note">
+        <strong>Educational ML demo:</strong> Trained in-browser using standardized L2 Logistic Regression on <code>heart.csv</code> (stratified 80/20 split, deduplicated). Not medical advice or a diagnostic tool.
+      </div>
+
+      <!-- KPI strip -->
+      <section class="kpi-grid" aria-label="Model test metrics">
+        <article class="kpi-card">
+          <span class="kpi-label">Test ROC-AUC</span>
+          <strong class="kpi-value" id="kpi-auc">—</strong>
+          <span class="kpi-meta" id="kpi-split-meta">Stratified 80/20 split</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Test Accuracy</span>
+          <strong class="kpi-value" id="kpi-acc">—</strong>
+          <span class="kpi-meta" id="kpi-acc-meta">At current threshold</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Sensitivity (Recall)</span>
+          <strong class="kpi-value" id="kpi-recall">—</strong>
+          <span class="kpi-meta">True positives caught</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Precision / F1</span>
+          <strong class="kpi-value" id="kpi-precision">—</strong>
+          <span class="kpi-meta" id="kpi-f1-meta">F1 —</span>
+        </article>
+      </section>
+
+      <!-- Threshold bar -->
+      <section class="threshold-bar" aria-label="Decision threshold tuning">
+        <div class="threshold-copy">
+          <span class="control-label">Decision Threshold</span>
+          <p class="threshold-desc">Adjust the probability cutoff to balance false positives vs. missed cases across the ROC curve, confusion matrix, and patient prediction.</p>
+        </div>
+        <div class="threshold-control">
+          <input id="threshold-slider" type="range" min="0.15" max="0.85" step="0.01" value="0.50" />
+          <span class="mono threshold-readout" id="threshold-value">0.50</span>
+        </div>
+      </section>
+
+      <!-- Patient Calculator + Prediction Result -->
+      <section class="workspace-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Patient Risk Inputs</h2>
+              <p class="panel-sub">Modify any indicator to recalculate risk probability and feature contributions live.</p>
+            </div>
+          </div>
+
+          <form id="patient-form" class="form-grid" onsubmit="return false;">
+            <div class="field">
+              <label for="f-age">Age (years)</label>
+              <input id="f-age" type="number" min="20" max="90" value="54" />
+            </div>
+
+            <div class="field">
+              <label for="f-sex">Sex</label>
+              <select id="f-sex">
+                <option value="1">Male (1)</option>
+                <option value="0">Female (0)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-cp">Chest Pain Type (cp)</label>
+              <select id="f-cp">
+                <option value="0">Type 0 (typical)</option>
+                <option value="1">Type 1 (atypical)</option>
+                <option value="2">Type 2 (non-anginal)</option>
+                <option value="3">Type 3 (asymptomatic)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-trestbps">Resting BP (mm Hg)</label>
+              <input id="f-trestbps" type="number" min="80" max="220" value="132" />
+            </div>
+
+            <div class="field">
+              <label for="f-chol">Cholesterol (mg/dl)</label>
+              <input id="f-chol" type="number" min="100" max="600" value="240" />
+            </div>
+
+            <div class="field">
+              <label for="f-thalach">Max Heart Rate</label>
+              <input id="f-thalach" type="number" min="60" max="220" value="152" />
+            </div>
+
+            <div class="field">
+              <label for="f-oldpeak">ST Depression (oldpeak)</label>
+              <input id="f-oldpeak" type="number" min="0" max="7" step="0.1" value="1.0" />
+            </div>
+
+            <div class="field">
+              <label for="f-fbs">Fasting Blood Sugar &gt; 120</label>
+              <select id="f-fbs">
+                <option value="0">No (0)</option>
+                <option value="1">Yes (1)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-exang">Exercise Angina</label>
+              <select id="f-exang">
+                <option value="0">No (0)</option>
+                <option value="1">Yes (1)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-restecg">Resting ECG</label>
+              <select id="f-restecg">
+                <option value="0">0 — Normal</option>
+                <option value="1">1 — ST-T wave</option>
+                <option value="2">2 — Hypertrophy</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-slope">ST Slope</label>
+              <select id="f-slope">
+                <option value="0">0 — Upsloping</option>
+                <option value="1">1 — Flat</option>
+                <option value="2">2 — Downsloping</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-ca">Major Vessels (ca)</label>
+              <select id="f-ca">
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-thal">Thalassemia (thal)</label>
+              <select id="f-thal">
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="1">1</option>
+                <option value="0">0</option>
+              </select>
+            </div>
+          </form>
+        </article>
+
+        <article class="panel result-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Prediction Output</h2>
+              <p class="panel-sub">Predicted probability of <code>target = 1</code> in the dataset.</p>
+            </div>
+            <span class="verdict-badge" id="verdict-badge">—</span>
+          </div>
+
+          <div class="prob-hero">
+            <strong class="prob-value" id="prob-value">—</strong>
+            <span class="prob-meta" id="prob-meta">Threshold 0.50</span>
+          </div>
+
+          <div class="gauge-wrap">
+            <div class="gauge-track">
+              <div class="gauge-fill" id="gauge-fill"></div>
+              <div class="gauge-marker" id="gauge-marker" title="Current threshold"></div>
+            </div>
+            <div class="gauge-scale mono">
+              <span>0%</span>
+              <span>50%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <div class="contrib-block">
+            <div class="contrib-head">
+              <span>Top Patient Contributions (Log-Odds)</span>
+              <span class="contrib-legend">
+                <span class="leg-item"><i class="leg-dot is-pos"></i>Pushes toward 1</span>
+                <span class="leg-item"><i class="leg-dot is-neg"></i>Pushes toward 0</span>
+              </span>
+            </div>
+            <div id="contrib-list" class="contrib-list"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Diagnostics row -->
+      <section class="diag-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">ROC Curve (Test Set)</h2>
+              <p class="panel-sub">Dot shows current threshold operating point.</p>
+            </div>
+            <span class="mono diag-pill" id="roc-auc-pill">AUC —</span>
+          </div>
+          <svg id="roc-chart" viewBox="0 0 360 250" role="img" aria-label="ROC Curve"></svg>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Confusion Matrix</h2>
+              <p class="panel-sub">Hold-out test split counts at current threshold.</p>
+            </div>
+          </div>
+          <div id="cm-grid" class="cm-grid"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Standardized Weights</h2>
+              <p class="panel-sub">Global feature log-odds coefficients (train split).</p>
+            </div>
+          </div>
+          <div id="weights-list" class="weights-list"></div>
+        </article>
+      </section>
+
+      <!-- Cohort Explorer -->
+      <section class="panel">
+        <div class="panel-header table-header">
+          <div>
+            <h2 class="panel-title">Cohort Explorer</h2>
+            <p class="panel-sub" id="table-meta">Real deduplicated records from heart.csv</p>
+          </div>
+          <div class="table-controls">
+            <select id="cohort-filter" class="select">
+              <option value="all">All records</option>
+              <option value="1">Target = 1 (positive)</option>
+              <option value="0">Target = 0 (negative)</option>
+            </select>
+            <input
+              id="cohort-search"
+              type="search"
+              class="search-input"
+              placeholder="Filter age, chol, or max HR…"
+            />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Age</th>
+                <th>Sex</th>
+                <th>CP</th>
+                <th>BP</th>
+                <th>Chol</th>
+                <th>Max HR</th>
+                <th>Oldpeak</th>
+                <th>CA</th>
+                <th>Target</th>
+                <th>Model Prob</th>
+              </tr>
+            </thead>
+            <tbody id="cohort-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>Heart Disease Prediction · Standardized L2 Logistic Regression</span>
+        <a
+          href="https://github.com/deependraxx/HeartDiseasePrediction"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="footer-link"
+        >
+          Source &amp; Notebook ↗
+        </a>
+      </div>
+    </footer>
+
+    <script src="./data/heart_data.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
